@@ -21,12 +21,12 @@ jobs:
           set -e
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; }
           pip3 install --quiet playwright 2>/dev/null || pip3 install --quiet --break-system-packages playwright
-          mkdir -p fonts; F=https://raw.githubusercontent.com/google/fonts/main/ofl
-          curl -fsSL --retry 3 -o fonts/AmiriQuran-Regular.ttf $F/amiriquran/AmiriQuran-Regular.ttf
-          curl -fsSL --retry 3 -o fonts/Amiri-Bold.ttf $F/amiri/Amiri-Bold.ttf
-          curl -fsSL --retry 3 -o fonts/ArefRuqaa-Bold.ttf $F/arefruqaa/ArefRuqaa-Bold.ttf
-          curl -fsSL --retry 3 -o fonts/Lora-VF.ttf "$F/lora/Lora%5Bwght%5D.ttf"
-          curl -fsSL --retry 3 -o fonts/Cinzel-VF.ttf "$F/cinzel/Cinzel%5Bwght%5D.ttf"
+          mkdir -p fonts; cp -f .github/scripts/fonts/*.ttf fonts/ 2>/dev/null || true; F=https://raw.githubusercontent.com/google/fonts/main/ofl
+          [ -s fonts/AmiriQuran-Regular.ttf ] || curl -fsSL --retry 3 -o fonts/AmiriQuran-Regular.ttf $F/amiriquran/AmiriQuran-Regular.ttf
+          [ -s fonts/Amiri-Bold.ttf ] || curl -fsSL --retry 3 -o fonts/Amiri-Bold.ttf $F/amiri/Amiri-Bold.ttf
+          [ -s fonts/ArefRuqaa-Bold.ttf ] || curl -fsSL --retry 3 -o fonts/ArefRuqaa-Bold.ttf $F/arefruqaa/ArefRuqaa-Bold.ttf
+          [ -s fonts/Lora-VF.ttf ] || curl -fsSL --retry 3 -o fonts/Lora-VF.ttf "$F/lora/Lora%5Bwght%5D.ttf"
+          [ -s fonts/Cinzel-VF.ttf ] || curl -fsSL --retry 3 -o fonts/Cinzel-VF.ttf "$F/cinzel/Cinzel%5Bwght%5D.ttf"
       - name: Thumbnail
         env:
           COVER: ${{ inputs.cover }}

@@ -31,11 +31,11 @@ jobs:
         run: |
           set -e
           if [ -n "$COVER" ]; then
-            mkdir -p fonts
+            mkdir -p fonts; cp -f .github/scripts/fonts/*.ttf fonts/ 2>/dev/null || true
             F=https://raw.githubusercontent.com/google/fonts/main/ofl
-            curl -fsSL --retry 3 -o fonts/ArefRuqaa-Bold.ttf $F/arefruqaa/ArefRuqaa-Bold.ttf
-            curl -fsSL --retry 3 -o fonts/Amiri-Bold.ttf $F/amiri/Amiri-Bold.ttf
-            curl -fsSL --retry 3 -o fonts/Cinzel-VF.ttf "$F/cinzel/Cinzel%5Bwght%5D.ttf"
+            [ -s fonts/ArefRuqaa-Bold.ttf ] || curl -fsSL --retry 3 -o fonts/ArefRuqaa-Bold.ttf $F/arefruqaa/ArefRuqaa-Bold.ttf
+            [ -s fonts/Amiri-Bold.ttf ] || curl -fsSL --retry 3 -o fonts/Amiri-Bold.ttf $F/amiri/Amiri-Bold.ttf
+            [ -s fonts/Cinzel-VF.ttf ] || curl -fsSL --retry 3 -o fonts/Cinzel-VF.ttf "$F/cinzel/Cinzel%5Bwght%5D.ttf"
             python3 .github/scripts/quran_cover.py "$COVER" "$PWD/cover.png"
             ffmpeg -nostdin -loglevel error -y -i cover.png -q:v 2 cover.jpg 2>/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null && ffmpeg -nostdin -loglevel error -y -i cover.png -q:v 2 cover.jpg; }
           else

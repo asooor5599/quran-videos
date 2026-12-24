@@ -188,9 +188,10 @@ header_html = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><sty
 </style></head><body>
 <div class="top sh"><div class="sura">سورة %s</div><div class="ref">%s</div><div class="line"></div></div>
 <div class="bot sh"><div class="rec">بصوت الشيخ %s</div><div class="recen" dir="ltr">%s</div></div>
-%s</body></html>""" % (BASE_CSS, esc(spec['surahName']),
+%s%s</body></html>""" % (BASE_CSS, esc(spec['surahName']),
                      ('الآية %d' % ayahs[0]['n']) if len(ayahs) == 1 else ('الآيات %d – %d' % (ayahs[0]['n'], ayahs[-1]['n'])),
-                     esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(240, 96, 36))
+                     esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(240, 96, 36),
+                     ('<div class="sh" style="position:absolute;top:392px;left:0;right:0;text-align:center;font-size:40px;color:#f3dca0">%s</div>' % esc(spec['note'])) if spec.get('note') else '')
 
 ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .box{position:absolute;left:70px;right:70px;top:%dpx;height:%dpx;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}

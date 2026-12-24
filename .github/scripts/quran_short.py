@@ -287,20 +287,21 @@ total = nf / float(FPS30)
 xs = total - XF
 
 
-def still(p):
-    return ['-loop', '1', '-framerate', '30', '-t', '%.3f' % (total + 0.2), '-i', p]
+def still(p, st=0.0, en=None):  # a picture that exists only while it is on screen (much faster than looping it all along)
+    st = int(st * FPS30) / float(FPS30)
+    en = total + 0.2 if en is None else min(en + 0.1, total + 0.2)
+    return ['-loop', '1', '-framerate', '30', '-t', '%.3f' % max(0.1, en - st), '-itsoffset', '%.5f' % st, '-i', p]
 
 
-inputs = ['-i', bgn, '-i', os.path.join(work, 'rec2.wav')] + still(os.path.join(work, 'shade.png')) + still(os.path.join(work, 'header.png'))
-for a in ayahs:
-    inputs += still(a['png'])
+# static layers: one frame each, the overlay filter keeps repeating it
+inputs = ['-i', bgn, '-i', os.path.join(work, 'rec2.wav'), '-i', os.path.join(work, 'shade.png'), '-i', os.path.join(work, 'header.png')]
 F = 0.3
 # background: play from XF, and during the last XF seconds melt into 0..XF -> ends exactly where it began
 fc = ['[0:v]split=2[b1][b2]',
       '[b1]trim=start=%.4f:end=%.4f,setpts=PTS-STARTPTS[main]' % (XF, XF + total),
       '[b2]trim=start=0:end=%.4f,setpts=PTS-STARTPTS+%.4f/TB,format=yuva420p,fade=t=in:st=%.4f:d=%.3f:alpha=1[headbg]' % (XF, xs, xs, XF),
       "[main][headbg]overlay=0:0:eof_action=pass:enable='gte(t,%.4f)'[bg]" % xs,
-      '[bg][2:v]overlay=0:0[s0]', '[s0][3:v]overlay=0:0[v0]']
+      '[bg][2:v]overlay=0:0:eof_action=repeat[s0]', '[s0][3:v]overlay=0:0:eof_action=repeat[v0]']
 last = 'v0'
 n = len(ayahs)
 for i, a in enumerate(ayahs):
@@ -318,13 +319,14 @@ for i, a in enumerate(ayahs):
             fades.append('fade=t=out:st=%.3f:d=%.2f:alpha=1' % (max(st + F, en - F), F))
     fc.append('[%d:v]%s[t%d]' % (k, ','.join(['format=rgba'] + fades), i))
     lo, hi = st, (total + 1 if n == 1 else en)
-    fc.append("[%s][t%d]overlay=0:0:enable='between(t,%.3f,%.3f)'[v%d]" % (last, i, lo, hi, i + 1))
+    inputs += still(a['png'], lo, hi)
+    fc.append("[%s][t%d]overlay=0:0:eof_action=pass:enable='between(t,%.3f,%.3f)'[v%d]" % (last, i, lo, hi, i + 1))
     last = 'v%d' % (i + 1)
 extra = 4 + n
 if n > 1:  # the first ayah returns for the last moments, so the replay starts on the same picture
-    inputs += still(ayahs[0]['png'])
+    inputs += still(ayahs[0]['png'], xs)
     fc.append('[%d:v]format=rgba,fade=t=in:st=%.3f:d=0.20:alpha=1[ret]' % (extra, xs + 0.18))
-    fc.append("[%s][ret]overlay=0:0:enable='gte(t,%.3f)'[vr]" % (last, xs + 0.17))
+    fc.append("[%s][ret]overlay=0:0:eof_action=pass:enable='gte(t,%.3f)'[vr]" % (last, xs + 0.17))
     last = 'vr'
     extra += 1
 if HOOK_AR:
@@ -339,7 +341,7 @@ fc.append('[%s]trim=end_frame=%d,format=yuv420p[vout]' % (last, nf))
 fc.append('[1:a]afade=t=in:st=0:d=0.02,apad,atrim=0:%.3f,afade=t=out:st=%.3f:d=0.10[aout]' % (total, total - 0.10))
 video = os.path.join(out, 'short.mp4')
 run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error'] + inputs + ['-filter_complex', ';'.join(fc), '-map', '[vout]', '-map', '[aout]',
-     '-t', '%.2f' % total, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '5000k', '-bufsize', '10000k', '-profile:v', 'high', '-r', '30',
+     '-t', '%.2f' % total, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '4200k', '-bufsize', '8400k', '-profile:v', 'high', '-r', '30',
      '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', video])
 # cover: a frame where the first ayah is fully visible
 run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', '%.2f' % min(total - 0.1, 1.0), '-i', video, '-frames:v', '1', '-q:v', '3', os.path.join(out, 'cover.jpg')])

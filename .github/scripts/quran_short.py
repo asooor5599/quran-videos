@@ -133,6 +133,21 @@ def font_face():
     return ff('Quran', 'AmiriQuran-Regular.ttf') + ff('Amiri', 'Amiri-Bold.ttf') + ff('Ruqaa', 'ArefRuqaa-Bold.ttf') + ff('Lora', 'Lora-VF.ttf')
 
 
+def logo_img(size, top, right):
+    """Channel logo (semi-transparent, top-right). Never blocks the video if the file is missing/broken."""
+    try:
+        import base64
+        with open(os.path.join(HERE, 'channel_logo.png'), 'rb') as fh:
+            data = fh.read()
+        if data[:8] != b'\x89PNG\r\n\x1a\n':
+            raise ValueError('not a PNG')
+        return ('<img alt="" src="data:image/png;base64,%s" style="position:absolute;top:%dpx;right:%dpx;width:%dpx;height:%dpx;opacity:.6">'
+                % (base64.b64encode(data).decode(), top, right, size, size))
+    except Exception as e:  # noqa: BLE001
+        print('logo skipped:', e)
+        return ''
+
+
 BASE_CSS = font_face() + """
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
 body{position:relative;font-family:Amiri,serif;color:#fff}
@@ -149,9 +164,9 @@ header_html = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><sty
 </style></head><body>
 <div class="top sh"><div class="sura">سورة %s</div><div class="ref">%s</div><div class="line"></div></div>
 <div class="bot sh"><div class="rec">بصوت الشيخ %s</div><div class="recen" dir="ltr">%s</div></div>
-</body></html>""" % (BASE_CSS, esc(spec['surahName']),
+%s</body></html>""" % (BASE_CSS, esc(spec['surahName']),
                      ('الآية %d' % ayahs[0]['n']) if len(ayahs) == 1 else ('الآيات %d – %d' % (ayahs[0]['n'], ayahs[-1]['n'])),
-                     esc(spec['reciterAr']), esc(spec.get('reciterEn', '')))
+                     esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(240, 96, 36))
 
 ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .box{position:absolute;left:70px;right:70px;top:520px;height:880px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}

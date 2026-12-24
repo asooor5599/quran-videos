@@ -116,6 +116,21 @@ def ff(name, file):
     return "@font-face{font-family:%s;src:url('file://%s')}" % (name, p) if os.path.exists(p) else ''
 
 
+def logo_img(size, top, right):
+    """Channel logo (semi-transparent, top-right). Never blocks the video if the file is missing/broken."""
+    try:
+        import base64
+        with open(os.path.join(HERE, 'channel_logo.png'), 'rb') as fh:
+            data = fh.read()
+        if data[:8] != b'\x89PNG\r\n\x1a\n':
+            raise ValueError('not a PNG')
+        return ('<img alt="" src="data:image/png;base64,%s" style="position:absolute;top:%dpx;right:%dpx;width:%dpx;height:%dpx;opacity:.6">'
+                % (base64.b64encode(data).decode(), top, right, size, size))
+    except Exception as e:  # noqa: BLE001
+        print('logo skipped:', e)
+        return ''
+
+
 CSS = ff('Quran', 'AmiriQuran-Regular.ttf') + ff('Amiri', 'Amiri-Bold.ttf') + ff('Ruqaa', 'ArefRuqaa-Bold.ttf') + ff('Lora', 'Lora-VF.ttf') + """
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:%dpx;height:%dpx;background:transparent;overflow:hidden}
 body{position:relative;font-family:Amiri,serif;color:#fff}.sh{text-shadow:0 2px 10px rgba(0,0,0,.8),0 1px 2px rgba(0,0,0,.9)}
@@ -128,7 +143,7 @@ header = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .bot{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:24px}
 .bot span{font-family:Lora,serif;font-size:17px;color:#f3dca0;margin-right:10px}
 </style></head><body><div class="top sh"><div class="s">سورة %s</div><div class="l"></div></div>
-<div class="bot sh">بصوت الشيخ %s <span dir="ltr">%s</span></div></body></html>""" % (CSS, esc(spec['surahName']), esc(spec['reciterAr']), esc(spec.get('reciterEn', '')))
+<div class="bot sh">بصوت الشيخ %s <span dir="ltr">%s</span></div>%s</body></html>""" % (CSS, esc(spec['surahName']), esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(104, 14, 24))
 intro = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .b{font-family:Quran,Amiri;font-size:58px;color:#fff}.e{font-family:Lora,serif;font-size:24px;color:#f6edd6;margin-top:18px;font-style:italic}

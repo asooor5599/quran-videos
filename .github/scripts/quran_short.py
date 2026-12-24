@@ -30,7 +30,8 @@ FONTS = os.environ.get('AIB_FONTS', os.path.join(os.getcwd(), 'fonts'))
 S = int(spec['surah'])
 A0, A1 = int(spec['from']), int(spec.get('to') or spec['from'])
 TARGET, MAXDUR = float(spec.get('target', 20)), float(spec.get('maxDur', 58))
-LEAD, TAIL = 0.7, 1.0
+LEAD, TAIL, XF = 0.0, 0.55, 0.45  # XF = crossfade back into the first frame (loop)
+HOOK_AR, HOOK_EN = str(spec.get('hook') or ''), str(spec.get('hookEn') or '')
 
 
 def run(cmd, **kw):
@@ -83,6 +84,27 @@ if not ayahs:
 if t > MAXDUR + 30:
     raise SystemExit('ayah too long for a short (%.1fs)' % t)
 
+# trim only true silence at the very start / very end of the recitation (a safety margin is always kept)
+import re
+
+
+def edges(path, d):
+    err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-i', path, '-af', 'silencedetect=noise=-48dB:d=0.12', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    ev = [(k, float(v)) for k, v in re.findall(r'silence_(start|end): (-?[0-9.]+)', err)]
+    a = b = 0.0
+    if len(ev) > 1 and ev[0][0] == 'start' and ev[0][1] <= 0.05:
+        a = max(0.0, ev[1][1] - 0.10)
+    starts = [v for k, v in ev if k == 'start']
+    ends = [v for k, v in ev if k == 'end']
+    if starts and starts[-1] > a + 0.5 and (not ends or ends[-1] < starts[-1] or ends[-1] >= d - 0.06):
+        b = max(0.0, d - starts[-1] - 0.35)
+    return min(a, 2.0), min(b, 3.0)
+
+
+CUT_A = edges(ayahs[0]['file'], ayahs[0]['dur'])[0]
+CUT_B = edges(ayahs[-1]['file'], ayahs[-1]['dur'])[1]
+print('trimmed silence: start %.2fs end %.2fs' % (CUT_A, CUT_B))
+
 # ---------------- 2) text: Uthmani + Saheeh International
 BASM = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
 if LOCAL:
@@ -112,12 +134,14 @@ with open(lst, 'w') as fh:
     for a in ayahs:
         fh.write("file '%s'\n" % a['file'].replace("'", "'\\''"))
 run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-ac', '2', '-ar', '44100', os.path.join(work, 'rec.wav')])
-rec = dur(os.path.join(work, 'rec.wav'))
-scale = rec / sum(a['dur'] for a in ayahs)  # keep text timing exact even if encoder padding differs
+full = dur(os.path.join(work, 'rec.wav'))
+run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', '%.3f' % CUT_A, '-i', os.path.join(work, 'rec.wav'), '-t', '%.3f' % (full - CUT_A - CUT_B), os.path.join(work, 'rec2.wav')])
+rec = dur(os.path.join(work, 'rec2.wav'))
+scale = full / sum(a['dur'] for a in ayahs)  # keep text timing exact even if encoder padding differs
 total = LEAD + rec + TAIL
-pos = LEAD
+pos = LEAD - CUT_A
 for a in ayahs:
-    a['start'] = round(pos, 3)
+    a['start'] = round(max(0.0, pos), 3)
     pos += a['dur'] * scale
     a['end'] = round(pos, 3)
 
@@ -169,8 +193,8 @@ header_html = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><sty
                      esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(240, 96, 36))
 
 ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
-.box{position:absolute;left:70px;right:70px;top:520px;height:880px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
-.ar{font-family:Quran,Amiri,serif;font-size:%dpx;line-height:1.95;color:#fff}
+.box{position:absolute;left:70px;right:70px;top:%dpx;height:%dpx;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.ar{font-family:Quran,Amiri,serif;font-size:%dpx;line-height:1.95;color:#fff;text-shadow:0 0 34px rgba(0,0,0,.75),0 3px 14px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.95)}
 .num{font-family:Amiri;color:#f3dca0}
 .en{font-family:Lora,serif;font-size:%dpx;line-height:1.45;color:#f6edd6;margin-top:34px;max-width:900px;font-style:italic}
 </style></head><body><div class="box sh" id="b"><div class="ar" id="ar">%s <span class="num">﴿%s﴾</span></div><div class="en" id="en" dir="ltr">%s</div></div>
@@ -208,11 +232,20 @@ with sync_playwright() as p:
         page.screenshot(path=path, omit_background=True)
 
     shot(header_html, os.path.join(work, 'header.png'))
+    shade = ('<!doctype html><html><head><style>%s.s{position:absolute;inset:0;background:'
+             'radial-gradient(ellipse 760px 620px at 540px 960px,rgba(0,0,0,.46),rgba(0,0,0,.26) 55%%,transparent 100%%),'
+             'linear-gradient(180deg,rgba(0,0,0,.50),transparent 24%%,transparent 74%%,rgba(0,0,0,.52))}</style></head><body><div class="s"></div></body></html>') % BASE_CSS
+    shot(shade, os.path.join(work, 'shade.png'))
+    if HOOK_AR:
+        shot(('<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s.h{position:absolute;top:418px;left:0;right:0;text-align:center}'
+              '.p{display:inline-block;padding:10px 46px 14px;border-radius:60px;background:rgba(10,12,20,.55);border:2px solid rgba(243,220,160,.75)}'
+              '.a{font-family:Amiri;font-size:56px;line-height:1.35;color:#f3dca0}.e{font-family:Lora,serif;font-size:28px;color:#fff;opacity:.92}</style></head>'
+              '<body><div class="h"><div class="p"><div class="a">%s</div><div class="e" dir="ltr">%s</div></div></div></body></html>') % (BASE_CSS, esc(HOOK_AR), esc(HOOK_EN)), os.path.join(work, 'hook.png'))
     for a in ayahs:
         n = len(a['ar'])
         fs = 86 if n < 60 else 76 if n < 110 else 66 if n < 170 else 58 if n < 240 else 50 if n < 330 else 44
         fe = 38 if len(a['en']) < 160 else 34 if len(a['en']) < 260 else 30 if len(a['en']) < 380 else 26
-        html = ayah_tpl % (BASE_CSS, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
+        html = ayah_tpl % (BASE_CSS, 560 if HOOK_AR else 520, 840 if HOOK_AR else 880, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
         hp = os.path.join(work, 'o.html')
         open(hp, 'w', encoding='utf-8').write(html)
         page.goto('file://' + hp)
@@ -233,34 +266,83 @@ if LOCAL:
 else:
     get(spec['bgUrl'], bg)
 
-# ---------------- 6) compose
-inputs = ['-stream_loop', '-1', '-i', bg, '-i', os.path.join(work, 'rec.wav'), '-loop', '1', '-t', '%.2f' % total, '-i', os.path.join(work, 'header.png')]
+# ---------------- 6) compose: brighter picture, no black intro/outro, last frame flows back into the first one
+FPS30 = 30
+GRADE = 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,eq=saturation=1.05:brightness=0.0,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.16:t=fill,format=yuv420p'
+need = total + XF + 0.2
+bd = dur(bg)
+bgn = os.path.join(work, 'bgn.mp4')
+if bd >= need + 0.2:
+    run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', bg, '-an', '-t', '%.3f' % need, '-vf', GRADE, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', bgn])
+else:  # short clip: make it loop on itself with a soft crossfade, then repeat it
+    one = os.path.join(work, 'bg1.mp4')
+    k = min(1.0, bd / 4)
+    L = int((bd - k - 0.1) * 30) / 30.0
+    run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', bg, '-an', '-filter_complex',
+         '[0:v]%s,split=2[a][b];[a]trim=%.3f:%.3f,setpts=PTS-STARTPTS[m];[b]trim=0:%.3f,setpts=PTS-STARTPTS[h];[m][h]xfade=transition=fade:duration=%.3f:offset=%.3f,format=yuv420p[v]' % (GRADE, k, L + k, k, k - 0.04, L - k),
+         '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', one])
+    run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-stream_loop', '-1', '-i', one, '-t', '%.3f' % need, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', bgn])
+nf = int(round(total * FPS30))
+total = nf / float(FPS30)
+xs = total - XF
+
+
+def still(p):
+    return ['-loop', '1', '-framerate', '30', '-t', '%.3f' % (total + 0.2), '-i', p]
+
+
+inputs = ['-i', bgn, '-i', os.path.join(work, 'rec2.wav')] + still(os.path.join(work, 'shade.png')) + still(os.path.join(work, 'header.png'))
 for a in ayahs:
-    inputs += ['-loop', '1', '-t', '%.2f' % total, '-i', a['png']]
-F = 0.35
-fc = ['[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,'
-      'eq=saturation=0.92:brightness=-0.03,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.42:t=fill,vignette=PI/5[bg]',
-      '[2:v]format=rgba,fade=t=in:st=0:d=0.6:alpha=1[hd]',
-      '[bg][hd]overlay=0:0:format=auto[v0]']
+    inputs += still(a['png'])
+F = 0.3
+# background: play from XF, and during the last XF seconds melt into 0..XF -> ends exactly where it began
+fc = ['[0:v]split=2[b1][b2]',
+      '[b1]trim=start=%.4f:end=%.4f,setpts=PTS-STARTPTS[main]' % (XF, XF + total),
+      '[b2]trim=start=0:end=%.4f,setpts=PTS-STARTPTS+%.4f/TB,format=yuva420p,fade=t=in:st=%.4f:d=%.3f:alpha=1[headbg]' % (XF, xs, xs, XF),
+      "[main][headbg]overlay=0:0:eof_action=pass:enable='gte(t,%.4f)'[bg]" % xs,
+      '[bg][2:v]overlay=0:0[s0]', '[s0][3:v]overlay=0:0[v0]']
 last = 'v0'
+n = len(ayahs)
 for i, a in enumerate(ayahs):
-    k = 3 + i
-    st, en = a['start'], a['end']
-    if i == 0:
-        st = max(0.0, st - 0.5)
-    if i == len(ayahs) - 1:
-        en = total - 0.2
-    fc.append('[%d:v]format=rgba,fade=t=in:st=%.3f:d=%.2f:alpha=1,fade=t=out:st=%.3f:d=%.2f:alpha=1[t%d]' % (k, st, F, max(st + F, en - F), F, i))
-    fc.append('[%s][t%d]overlay=0:0:format=auto:enable=\'between(t,%.3f,%.3f)\'[v%d]' % (last, i, st, en, i + 1))
+    k = 4 + i
+    st = 0.0 if i == 0 else a['start']
+    en = xs + F if i == n - 1 else a['end']
+    fades = []
+    if i:
+        fades.append('fade=t=in:st=%.3f:d=%.2f:alpha=1' % (st, F))
+    if not (n == 1):
+        if i == n - 1:
+            en = xs + 0.16
+            fades.append('fade=t=out:st=%.3f:d=0.20:alpha=1' % (xs - 0.04))
+        else:
+            fades.append('fade=t=out:st=%.3f:d=%.2f:alpha=1' % (max(st + F, en - F), F))
+    fc.append('[%d:v]%s[t%d]' % (k, ','.join(['format=rgba'] + fades), i))
+    lo, hi = st, (total + 1 if n == 1 else en)
+    fc.append("[%s][t%d]overlay=0:0:enable='between(t,%.3f,%.3f)'[v%d]" % (last, i, lo, hi, i + 1))
     last = 'v%d' % (i + 1)
-fc.append('[%s]fade=t=in:st=0:d=0.5,fade=t=out:st=%.2f:d=0.6,format=yuv420p[vout]' % (last, total - 0.6))
-fc.append('[1:a]adelay=%d|%d,apad,atrim=0:%.2f,afade=t=out:st=%.2f:d=0.6[aout]' % (int(LEAD * 1000), int(LEAD * 1000), total, total - 0.6))
+extra = 4 + n
+if n > 1:  # the first ayah returns for the last moments, so the replay starts on the same picture
+    inputs += still(ayahs[0]['png'])
+    fc.append('[%d:v]format=rgba,fade=t=in:st=%.3f:d=0.20:alpha=1[ret]' % (extra, xs + 0.18))
+    fc.append("[%s][ret]overlay=0:0:enable='gte(t,%.3f)'[vr]" % (last, xs + 0.17))
+    last = 'vr'
+    extra += 1
+if HOOK_AR:
+    HK = 3.6
+    inputs += still(os.path.join(work, 'hook.png')) + still(os.path.join(work, 'hook.png'))
+    fc.append('[%d:v]format=rgba,fade=t=out:st=%.2f:d=0.5:alpha=1[h1]' % (extra, HK - 0.5))
+    fc.append("[%s][h1]overlay=0:0:enable='lt(t,%.2f)'[vh1]" % (last, HK))
+    fc.append('[%d:v]format=rgba,fade=t=in:st=%.3f:d=%.3f:alpha=1[h2]' % (extra + 1, xs, XF - 0.07))
+    fc.append("[vh1][h2]overlay=0:0:enable='gte(t,%.3f)'[vh2]" % xs)
+    last = 'vh2'
+fc.append('[%s]trim=end_frame=%d,format=yuv420p[vout]' % (last, nf))
+fc.append('[1:a]afade=t=in:st=0:d=0.02,apad,atrim=0:%.3f,afade=t=out:st=%.3f:d=0.10[aout]' % (total, total - 0.10))
 video = os.path.join(out, 'short.mp4')
 run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error'] + inputs + ['-filter_complex', ';'.join(fc), '-map', '[vout]', '-map', '[aout]',
-     '-t', '%.2f' % total, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-profile:v', 'high', '-r', '30',
+     '-t', '%.2f' % total, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '5000k', '-bufsize', '10000k', '-profile:v', 'high', '-r', '30',
      '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', video])
 # cover: a frame where the first ayah is fully visible
-run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', '%.2f' % min(total - 0.1, ayahs[0]['start'] + 1.0), '-i', video, '-frames:v', '1', '-q:v', '3', os.path.join(out, 'cover.jpg')])
+run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', '%.2f' % min(total - 0.1, 1.0), '-i', video, '-frames:v', '1', '-q:v', '3', os.path.join(out, 'cover.jpg')])
 info = {'surah': S, 'from': ayahs[0]['n'], 'to': ayahs[-1]['n'], 'duration': round(total, 2), 'recitation': round(rec, 2),
         'ayahs': [{'n': a['n'], 'ar': a['ar'], 'en': a['en'], 'start': a['start'], 'end': a['end']} for a in ayahs]}
 json.dump(info, open(os.path.join(out, 'info.json'), 'w', encoding='utf-8'), ensure_ascii=False)

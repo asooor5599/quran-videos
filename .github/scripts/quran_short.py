@@ -141,7 +141,7 @@ def logo_img(size, top, right):
             data = fh.read()
         if data[:8] != b'\x89PNG\r\n\x1a\n':
             raise ValueError('not a PNG')
-        return ('<img alt="" src="data:image/png;base64,%s" style="position:absolute;top:%dpx;right:%dpx;width:%dpx;height:%dpx;opacity:.6">'
+        return ('<img alt="" src="data:image/png;base64,%s" style="position:absolute;top:%dpx;right:%dpx;width:%dpx;height:%dpx;opacity:.4">'
                 % (base64.b64encode(data).decode(), top, right, size, size))
     except Exception as e:  # noqa: BLE001
         print('logo skipped:', e)

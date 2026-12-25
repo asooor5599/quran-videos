@@ -144,9 +144,9 @@ H['title'] = ('<div class="c sh">%s<div style="font-family:Ruqaa;font-size:78px;
               '<div style="font-size:33px;margin-top:4px">%s</div>'
               '<div style="width:420px;height:2px;margin:16px 0 12px;background:linear-gradient(90deg,transparent,#f3dca0,transparent)"></div>'
               '<div style="font-size:30px">بصوت الشيخ %s</div>'
-              '<div style="font-size:24px;line-height:1.7;max-width:980px;margin-top:10px;color:#f6edd6">%s</div>'
+              '<div style="font-size:%dpx;line-height:1.7;max-width:980px;margin-top:10px;color:#f6edd6">%s</div>'
               '<div style="font-family:Lora,serif;font-size:21px;color:#f6edd6;margin-top:10px;opacity:.95" dir="ltr">%s</div></div>') % (
-    img('width:128px;margin-bottom:12px;opacity:.96'), esc(spec['title']), esc(spec['line']), esc(spec['reciterAr']), names, esc(spec['titleEn']))
+    img('width:128px;margin-bottom:12px;opacity:.96'), esc(spec['title']), esc(spec['line']), esc(spec['reciterAr']), 24 if len(SUR) < 16 else 17, names, esc(spec['titleEn']))
 H['shade'] = '<div style="position:absolute;inset:0;background:radial-gradient(ellipse 760px 340px at 640px 370px,rgba(0,0,0,.50),transparent 100%),linear-gradient(180deg,rgba(0,0,0,.45),transparent 26%,transparent 76%,rgba(0,0,0,.45))"></div>'
 H['blank'] = ''
 H['foot'] = img('position:absolute;top:14px;right:24px;width:104px;opacity:.6') + '<div class="sh" style="position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:24px">بصوت الشيخ %s</div>' % esc(spec['reciterAr'])

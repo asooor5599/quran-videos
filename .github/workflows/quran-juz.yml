@@ -49,8 +49,8 @@ jobs:
         run: |
           python3 - <<'PY'
           import base64, json, os, urllib.request
-          for f, ext in (('out/video.mp4', 'mp4'), ('out/cover.jpg', 'jpg')):
-              if os.path.exists(f) and os.path.getsize(f) < 60e6:
+          for f, ext in (('out/cover.jpg', 'jpg'), ('out/video.mp4', 'mp4')):
+              if os.path.exists(f) and os.path.getsize(f) < 40e6:
                   req = urllib.request.Request('https://api.github.com/repos/asooor5599/quran-videos/contents/previews/%s.%s' % (os.environ['RID'], ext), method='PUT',
                       data=json.dumps({'message': 'long preview', 'content': base64.b64encode(open(f, 'rb').read()).decode()}).encode(),
                       headers={'Authorization': 'Bearer ' + os.environ['TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'})

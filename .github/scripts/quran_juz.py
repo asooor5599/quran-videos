@@ -4,7 +4,7 @@ usage: python3 quran_juz.py '<spec json>' <outdir>
 spec: {"read","audioBase","reciterAr","reciterEn","juz","title","titleEn","line","parts":[{"n":2,"name","en","from","to"}],"bgUrls":[...],"maxAyah":0}
 env UPLOAD_URL (optional), AIB_LOCAL_TEST=1
 """
-import base64, json, os, subprocess, sys, time, urllib.request
+import base64, json, math, os, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 spec = json.loads(sys.argv[1])
@@ -127,7 +127,7 @@ DIM0 = 1e9   # the text stays clear until the end
 
 # ---------------- 2) pictures
 ff_ = lambda n, f: "@font-face{font-family:%s;src:url('file://%s')}" % (n, os.path.join(FONTS, f))
-CSS = ff_('Quran', 'AmiriQuran-Regular.ttf') + ff_('Amiri', 'Amiri-Bold.ttf') + ff_('Ruqaa', 'ArefRuqaa-Bold.ttf') + ff_('Lora', 'Lora-VF.ttf') + (
+CSS = ff_('Quran', 'AmiriQuran-Regular.ttf') + ff_('Amiri', 'Amiri-Bold.ttf') + ff_('Ruqaa', 'ArefRuqaa-Bold.ttf') + ff_('Lora', 'Lora-VF.ttf').replace('}', ';font-weight:400 700}') + (
     '*{margin:0;padding:0;box-sizing:border-box}html,body{width:1280px;height:720px;background:transparent;overflow:hidden}'
     'body{position:relative;font-family:Amiri,serif;color:#fff}.sh{text-shadow:0 2px 12px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.9)}'
     '.c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}')
@@ -148,24 +148,24 @@ H['title'] = ('<div class="c sh">%s<div style="font-family:Ruqaa;font-size:88px;
               '<div style="font-size:%dpx;line-height:1.7;max-width:1040px;margin-top:10px;color:#f6edd6">%s</div>'
               '<div style="font-family:Lora,serif;font-size:21px;color:#f6edd6;margin-top:10px;opacity:.95" dir="ltr">%s</div></div>%s') % (
     CRES % (74, 74), esc(spec['title']), esc(spec['line']), esc(spec['reciterAr']), 24 if len(SUR) < 16 else 19, names, esc(spec['titleEn']), img('position:absolute;top:18px;right:26px;width:112px;opacity:.9'))
-H['shade'] = '<div style="position:absolute;inset:0;background:radial-gradient(ellipse 760px 340px at 640px 370px,rgba(0,0,0,.50),transparent 100%),linear-gradient(180deg,rgba(0,0,0,.45),transparent 26%,transparent 76%,rgba(0,0,0,.45))"></div>'
+H['shade'] = '<div style="position:absolute;inset:0;background:radial-gradient(ellipse 860px 390px at 640px 365px,rgba(0,0,0,.52),rgba(0,0,0,.34) 58%,transparent 100%),linear-gradient(180deg,rgba(0,0,0,.36),transparent 20%,transparent 82%,rgba(0,0,0,.36))"></div>'
 H['blank'] = ''
-H['foot'] = img('position:absolute;top:14px;right:24px;width:104px;opacity:.6') + '<div class="sh" style="position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:24px">بصوت الشيخ %s</div>' % esc(spec['reciterAr'])
+H['foot'] = img('position:absolute;top:14px;right:24px;width:104px;opacity:.6') + '<div class="sh" style="position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:22px">بصوت الشيخ %s</div>' % esc(spec['reciterAr'])
 for k, P in enumerate(SUR):
-    H['nl%02d' % k] = '<div class="sh" style="position:absolute;top:26px;left:0;right:0;text-align:center;font-family:Ruqaa;font-size:46px;color:#f3dca0">سورة %s</div>' % esc(P['name'])
+    H['nl%02d' % k] = '<div class="sh" style="position:absolute;top:20px;left:0;right:0;text-align:center;font-family:Ruqaa;font-size:36px;color:#f3dca0">سورة %s</div>' % esc(P['name'])
     H['nd%02d' % k] = '<div style="position:absolute;top:30px;left:0;right:0;text-align:center;font-family:Ruqaa;font-size:40px;color:#d9c48c;opacity:.36">سورة %s</div>' % esc(P['name'])
-AY = ('<div id="b" class="c %s" style="top:96px;bottom:70px;left:90px;right:90px;inset:96px 90px 70px 90px;opacity:%s"><div id="ar" style="font-family:Quran,Amiri;font-size:%dpx;line-height:1.9">%s%s</div>'
-      '<div id="en" style="font-family:Lora,serif;font-style:italic;font-size:%dpx;line-height:1.4;color:#f6edd6;margin-top:16px;max-width:1000px;opacity:%s" dir="ltr">%s</div></div>')
+AY = ('<div id="b" class="c %s" style="top:96px;bottom:70px;left:90px;right:90px;inset:84px 56px 62px 56px;opacity:%s"><div id="ar" style="font-family:Quran,Amiri;font-size:%dpx;line-height:1.72;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)">%s%s</div>'
+      '<div id="en" style="font-family:Lora,serif;font-weight:600;font-size:%dpx;line-height:1.36;color:#fff;margin-top:%dpx;max-width:1120px;text-shadow:0 0 14px rgba(0,0,0,.8),0 2px 8px rgba(0,0,0,.95);opacity:%s" dir="ltr">%s</div></div>')
 FIT = """() => { const b = document.getElementById('b'); if (!b) return; const ar = document.getElementById('ar'), en = document.getElementById('en');
   let a = parseFloat(getComputedStyle(ar).fontSize), e = parseFloat(getComputedStyle(en).fontSize), i = 0;
-  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; } }"""
+  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; en.style.marginTop = Math.max(12, a * 0.3) + 'px'; } }"""
 for i, s in enumerate(segs):
     dark = s[0] >= DIM0 - 0.05
     n = len(s[4][0])
-    fs = 52 if n < 80 else 46 if n < 160 else 40 if n < 260 else 34 if n < 400 else 28 if n < 650 else 22
-    fe = 23 if len(s[4][1]) < 200 else 20 if len(s[4][1]) < 380 else 17 if len(s[4][1]) < 650 else 14
-    num = ' <span style="font-family:Amiri;color:#f3dca0">﴿%s﴾</span>' % AR(s[3]) if s[3] else ''
-    H['ay%05d' % i] = AY % ('' if dark else 'sh', '.42' if dark else '1', fs, esc(s[4][0]), num, fe, '.8' if dark else '1', esc(s[4][1]))
+    fs = 116 if n < 32 else 98 if n < 70 else 82 if n < 120 else 72 if n < 180 else 62 if n < 270 else 53 if n < 400 else 45 if n < 650 else 34
+    fe = 37 if len(s[4][1]) < 90 else 32 if len(s[4][1]) < 200 else 27 if len(s[4][1]) < 380 else 22 if len(s[4][1]) < 650 else 17
+    num = ' <span style="font-family:Amiri;color:#ffd977;font-size:.66em;white-space:nowrap">﴿%s﴾</span>' % AR(s[3]) if s[3] else ''
+    H['ay%05d' % i] = AY % ('' if dark else 'sh', '.42' if dark else '1', fs, esc(s[4][0]), num, fe, max(14, int(fs * .3)), '.8' if dark else '1', esc(s[4][1]))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
@@ -202,6 +202,16 @@ log('pictures', len(H))
 
 
 # ---------------- 3) backgrounds: several nature clips, gently faded, looped
+def look(path, t):
+    """(mean brightness, colourfulness, burnt share) of one frame, 0..1"""
+    try:
+        raw = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-ss', str(t), '-i', path, '-frames:v', '1', '-vf', 'scale=32:18:flags=area,format=rgb24', '-f', 'rawvideo', '-'], capture_output=True, timeout=120).stdout
+        px = [raw[k:k + 3] for k in range(0, len(raw) - 2, 3)]
+        return (sum(.299 * r + .587 * g + .114 * b for r, g, b in px) / len(px) / 255, sum(max(q) - min(q) for q in px) / len(px) / 255, sum(min(q) > 235 for q in px) / len(px))
+    except Exception:  # noqa: BLE001
+        return (.42, 0, 0)
+
+
 clips = []
 for i, u in enumerate((spec.get('bgUrls') or [])[:12]):
     try:
@@ -210,7 +220,10 @@ for i, u in enumerate((spec.get('bgUrls') or [])[:12]):
         if d0 < 6:
             continue
         dst = J('bg%02d.mp4' % i)
-        run(FF + ['-i', raw, '-an', '-t', '%.2f' % d0, '-vf', 'scale=1920:1080:force_original_aspect_ratio=increase:flags=bicubic,crop=1920:1080,setsar=1,fps=%d,eq=saturation=0.95,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.26:t=fill,fade=t=in:d=0.7,fade=t=out:st=%.2f:d=0.7,format=yuv420p' % (FPS, d0 - .7),
+        lum = min(.95, max(.02, look(raw, d0 / 2)[0]))
+        gam = min(1.55, max(1.0, math.log(lum) / math.log(.42)))      # الغامقة تتفتح على قد الحاجة
+        dim = min(.24, max(0.0, (lum - .45) * .7))                     # الفاتحة مرة تنزل شوي عشان الكلام ينقرأ
+        run(FF + ['-i', raw, '-an', '-t', '%.2f' % d0, '-vf', 'scale=1920:1080:force_original_aspect_ratio=increase:flags=bicubic,crop=1920:1080,setsar=1,fps=%d,eq=saturation=%.2f:gamma=%.3f,drawbox=x=0:y=0:w=iw:h=ih:color=black@%.2f:t=fill,fade=t=in:d=0.7,fade=t=out:st=%.2f:d=0.7,format=yuv420p' % (FPS, 1.18 + (gam - 1) * .3, gam, dim, d0 - .7),
                   '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-g', '48', '-video_track_timescale', '12288', dst])
         clips.append((dst, dur(dst)))
         if not LOCAL:
@@ -228,19 +241,29 @@ with open(J('bg.txt'), 'w') as fh:
         k += 1
 log('backgrounds', len(clips))
 
-# thumbnail
-run(FF + ['-ss', '2', '-i', day, '-frames:v', '1', '-vf', 'scale=1280:720,eq=brightness=-0.08', J('th.jpg')])
+# thumbnail: same look as the daily surah covers (name as large as fits, bright nature frame, reciter in a yellow strip)
+best = max(((lambda q: q[1] * 1.6 - abs(q[0] - .47) * 1.5 - q[2])(look(c[0], 3)), n, c[0]) for n, c in enumerate(clips))
+run(FF + ['-ss', '3', '-i', best[2], '-frames:v', '1', '-vf', 'scale=1280:720:flags=lanczos,eq=saturation=1.08', '-q:v', '2', J('th.jpg')])
 with sync_playwright() as p:
     br = browser(p)
     pg = br.new_page(viewport={'width': 1280, 'height': 720})
     bgd = 'data:image/jpeg;base64,' + base64.b64encode(open(J('th.jpg'), 'rb').read()).decode()
     open(J('o.html'), 'w', encoding='utf-8').write(page(
-        '<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,6,34,.45),rgba(10,6,34,.80)),url(%s) center/cover"></div><div style="position:absolute;inset:22px;border:3px solid rgba(243,220,160,.75);border-radius:18px"></div>'
-        '<div style="position:absolute;top:44px;left:56px">%s</div><div class="c sh"><div style="font-size:52px;color:#f6edd6">ختمة رمضان ١٤٤٨</div>'
-        '<div style="font-family:Ruqaa;font-size:%dpx;line-height:1.2;color:#f7dc94">%s</div><div style="font-size:66px;margin-top:14px">%s</div></div>%s' % (
-            bgd, CRES % (150, 150), 168 if len(spec['title']) < 14 else 128, esc(spec['title']), esc(spec['reciterAr']), img('position:absolute;top:44px;right:52px;width:140px;opacity:.95'))))
+        '<div style="position:absolute;inset:0;background:url(%s) center/cover"></div>'
+        '<div style="position:absolute;inset:0;background:radial-gradient(ellipse 760px 380px at 50%% 45%%,rgba(0,0,0,.44),rgba(0,0,0,.22) 62%%,transparent 100%%),linear-gradient(0deg,rgba(0,0,0,.42),transparent 30%%)"></div>'
+        '<div style="position:absolute;top:26px;left:34px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))">%s</div>'
+        '<div class="sh" style="position:absolute;top:20px;left:0;right:0;text-align:center;font-size:70px;line-height:1.25">ختمة رمضان ١٤٤٨</div>'
+        '<canvas id="n" width="1280" height="720" style="position:absolute;inset:0;filter:drop-shadow(0 0 3px rgba(0,0,0,.9)) drop-shadow(0 10px 16px rgba(0,0,0,.75))"></canvas>'
+        '<div id="r" style="position:absolute;bottom:86px;left:50%%;transform:translateX(-50%%);background:#ffd45e;color:#17130a;font-size:66px;line-height:1.2;padding:6px 52px 14px;border-radius:60px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.45)">%s</div>'
+        '<div class="sh" dir="ltr" style="position:absolute;bottom:26px;left:0;right:0;text-align:center;font-family:Lora,serif;font-weight:700;font-size:38px;line-height:1.2">Juz %s | Ramadan 2027</div>%s' % (
+            bgd, CRES % (118, 118), esc(spec['reciterAr']), esc(spec.get('juz') or ''), img('position:absolute;top:26px;right:30px;width:120px;opacity:.92'))))
     pg.goto('file://' + J('o.html'))
-    pg.evaluate('document.fonts.ready')
+    pg.evaluate("""async T => { await Promise.all([document.fonts.load('100px Ruqaa', T), document.fonts.load('66px Amiri', T), document.fonts.ready]);
+      const x = document.getElementById('n').getContext('2d'), W = 1130, top = 132, H = 380; x.direction = 'rtl'; x.textAlign = 'center'; x.font = '200px Ruqaa';
+      const w = m => m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m => m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+      let m = x.measureText(T); const f = Math.floor(Math.min(200 * W / w(m), 200 * H / h(m), 330)); x.font = f + 'px Ruqaa'; m = x.measureText(T);
+      x.fillStyle = '#ffe08a'; x.fillText(T, 640 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, top + (H - h(m)) / 2 + m.actualBoundingBoxAscent);
+      const r = document.getElementById('r'); let q = 66; while (r.offsetWidth > 1120 && q > 34) r.style.fontSize = (q -= 2) + 'px'; }""", spec['title'])
     pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(out, 'cover.jpg'), type='jpeg', quality=90)
     br.close()

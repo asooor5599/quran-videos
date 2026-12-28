@@ -10,6 +10,7 @@ env  UPLOAD_URL  YouTube resumable session URL (optional; without it the video i
 Outputs: video.mp4 (unless uploaded and AIB_KEEP=0), info.json {videoId, duration, ayahs}
 """
 import json
+import math
 import os
 import random
 import subprocess
@@ -131,31 +132,32 @@ def logo_img(size, top, right):
         return ''
 
 
-CSS = ff('Quran', 'AmiriQuran-Regular.ttf') + ff('Amiri', 'Amiri-Bold.ttf') + ff('Ruqaa', 'ArefRuqaa-Bold.ttf') + ff('Lora', 'Lora-VF.ttf') + """
+CSS = ff('Quran', 'AmiriQuran-Regular.ttf') + ff('Amiri', 'Amiri-Bold.ttf') + ff('Ruqaa', 'ArefRuqaa-Bold.ttf') + ff('Lora', 'Lora-VF.ttf').replace('}', ';font-weight:400 700}') + """
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:%dpx;height:%dpx;background:transparent;overflow:hidden}
 body{position:relative;font-family:Amiri,serif;color:#fff}.sh{text-shadow:0 2px 10px rgba(0,0,0,.8),0 1px 2px rgba(0,0,0,.9)}
 """ % (W, H)
 AR = lambda n: str(n).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
 header = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
-.top{position:absolute;top:26px;left:0;right:0;text-align:center}
-.s{font-family:Ruqaa,Amiri;font-size:46px;color:#f3dca0;line-height:1.2}
-.l{width:260px;height:1.5px;margin:6px auto 0;background:linear-gradient(90deg,transparent,#f3dca0,transparent)}
-.bot{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:24px}
-.bot span{font-family:Lora,serif;font-size:17px;color:#f3dca0;margin-right:10px}
-</style></head><body><div class="top sh"><div class="s">سورة %s</div><div class="l"></div></div>
+.shade{position:absolute;inset:0;background:radial-gradient(ellipse 860px 390px at 640px 365px,rgba(0,0,0,.52),rgba(0,0,0,.34) 58%%,transparent 100%%),linear-gradient(180deg,rgba(0,0,0,.36),transparent 20%%,transparent 82%%,rgba(0,0,0,.36))}
+.top{position:absolute;top:20px;left:0;right:0;text-align:center}
+.s{font-family:Ruqaa,Amiri;font-size:36px;color:#f3dca0;line-height:1.2}
+.l{width:200px;height:1.5px;margin:4px auto 0;background:linear-gradient(90deg,transparent,#f3dca0,transparent)}
+.bot{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:22px}
+.bot span{font-family:Lora,serif;font-size:16px;color:#f3dca0;margin-right:10px}
+</style></head><body><div class="shade"></div><div class="top sh"><div class="s">سورة %s</div><div class="l"></div></div>
 <div class="bot sh">بصوت الشيخ %s <span dir="ltr">%s</span></div>%s</body></html>""" % (CSS, esc(spec['surahName']), esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(104, 14, 24))
 intro = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.b{font-family:Quran,Amiri;font-size:58px;color:#fff}.e{font-family:Lora,serif;font-size:24px;color:#f6edd6;margin-top:18px;font-style:italic}
+.b{font-family:Quran,Amiri;font-size:98px;line-height:1.72;color:#fff;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}.e{font-family:Lora,serif;font-weight:600;font-size:32px;color:#fff;margin-top:28px;max-width:1120px;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}
 </style></head><body><div class="c sh"><div class="b">%s</div><div class="e" dir="ltr">%s</div></div></body></html>"""
 ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
-.box{position:absolute;left:90px;right:90px;top:120px;bottom:90px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
-.ar{font-family:Quran,Amiri,serif;font-size:%dpx;line-height:1.9;color:#fff}.num{font-family:Amiri;color:#f3dca0}
-.en{font-family:Lora,serif;font-size:%dpx;line-height:1.4;color:#f6edd6;margin-top:18px;max-width:1000px;font-style:italic}
+.box{position:absolute;left:56px;right:56px;top:84px;bottom:62px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.ar{font-family:Quran,Amiri,serif;font-size:%dpx;line-height:1.72;color:#fff;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}.num{font-family:Amiri;color:#ffd977;font-size:.66em;white-space:nowrap}
+.en{font-family:Lora,serif;font-weight:600;font-size:%dpx;line-height:1.36;color:#fff;margin-top:%dpx;max-width:1120px;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}
 </style></head><body><div class="box sh" id="b"><div class="ar" id="ar">%s <span class="num">﴿%s﴾</span></div><div class="en" id="en" dir="ltr">%s</div></div></body></html>"""
 FIT = """() => { const b = document.getElementById('b'), ar = document.getElementById('ar'), en = document.getElementById('en');
   let a = parseFloat(getComputedStyle(ar).fontSize), e = parseFloat(getComputedStyle(en).fontSize), i = 0;
-  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; } }"""
+  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; en.style.marginTop = Math.max(12, a * 0.3) + 'px'; } }"""
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
@@ -190,10 +192,10 @@ with sync_playwright() as p:
     shot('<!doctype html><html><head><style>%s</style></head><body></body></html>' % CSS, os.path.join(work, 'blank.png'))
     for a, (ar, en) in texts.items():
         n = len(ar)
-        fs = 52 if n < 80 else 46 if n < 160 else 40 if n < 260 else 34 if n < 400 else 28 if n < 650 else 22
-        fe = 24 if len(en) < 200 else 21 if len(en) < 380 else 18 if len(en) < 650 else 15
+        fs = 116 if n < 32 else 98 if n < 70 else 82 if n < 120 else 72 if n < 180 else 62 if n < 270 else 53 if n < 400 else 45 if n < 650 else 34
+        fe = 37 if len(en) < 90 else 32 if len(en) < 200 else 27 if len(en) < 380 else 22 if len(en) < 650 else 17
         pth = os.path.join(work, 'ay%d.png' % a)
-        shot(ayah_tpl % (CSS, fs, fe, esc(ar), AR(a), esc(en)), pth, fit=True)
+        shot(ayah_tpl % (CSS, fs, fe, max(14, int(fs * .3)), esc(ar), AR(a), esc(en)), pth, fit=True)
         pngs[a] = pth
     br.close()
 log('overlays done')
@@ -230,16 +232,29 @@ with open(tl, 'w') as fh:
 log('text track', len(parts), 'clips')
 
 # ---------------- 3) background: several nature clips, normalised and looped in shuffled order
+def look(path, t):
+    """(mean brightness, colourfulness, burnt share) of one frame, 0..1"""
+    try:
+        raw = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-ss', str(t), '-i', path, '-frames:v', '1', '-vf', 'scale=32:18:flags=area,format=rgb24', '-f', 'rawvideo', '-'], capture_output=True, timeout=120).stdout
+        px = [raw[k:k + 3] for k in range(0, len(raw) - 2, 3)]
+        return (sum(.299 * r + .587 * g + .114 * b for r, g, b in px) / len(px) / 255, sum(max(q) - min(q) for q in px) / len(px) / 255, sum(min(q) > 235 for q in px) / len(px))
+    except Exception:  # noqa: BLE001
+        return (.42, 0, 0)
+
+
 clips = []
 urls = [os.path.join(HERE, 'test', 'bg.mp4')] if LOCAL else list(spec.get('bgUrls') or [])
 for i, u in enumerate(urls[:14]):
     try:
         src = u if LOCAL else get(u, os.path.join(work, 'raw%d.mp4' % i), tries=2)
         dst = os.path.join(work, 'bg%d.mp4' % i)
+        lum = min(.95, max(.02, look(src, min(20.0, dur(src) / 2))[0]))
+        gam = min(1.55, max(1.0, math.log(lum) / math.log(.42)))      # الغامقة تتفتح على قد الحاجة
+        dim = min(.24, max(0.0, (lum - .45) * .7))                     # الفاتحة مرة تنزل شوي عشان الكلام ينقرأ
         run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-i', src, '-an', '-t', '40',
-             '-vf', 'scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=%d,eq=saturation=0.9:brightness=-0.03,'
-                    'drawbox=x=0:y=0:w=iw:h=ih:color=black@0.42:t=fill,vignette=PI/5,format=yuv420p' % (W, H, W, H, FPS),
-             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-g', str(FPS * 2), dst])
+             '-vf', 'scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=%d,eq=saturation=%.2f:gamma=%.3f,'
+                    'drawbox=x=0:y=0:w=iw:h=ih:color=black@%.2f:t=fill,format=yuv420p' % (W, H, W, H, FPS, 1.18 + (gam - 1) * .3, gam, dim),
+             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-g', str(FPS * 2), dst])
         if dur(dst) >= 4:
             clips.append((dst, dur(dst)))
     except Exception as e:  # noqa: BLE001
@@ -265,7 +280,7 @@ fc = ('[0:v]setpts=PTS-STARTPTS[bg];[2:v]format=rgba[hd];[1:v]fps=%d,format=rgba
 run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', bl,
      '-f', 'concat', '-safe', '0', '-i', tl, '-loop', '1', '-i', os.path.join(work, 'header.png'), '-i', audio,
      '-filter_complex', fc, '-map', '[v]', '-map', '3:a', '-t', '%.2f' % total,
-     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-maxrate', '1800k', '-bufsize', '3600k', '-r', str(FPS), '-g', str(FPS * 4),
+     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '25', '-maxrate', '2800k', '-bufsize', '5600k', '-r', str(FPS), '-g', str(FPS * 4),
      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', video])
 size = os.path.getsize(video)
 log('video', round(size / 1e6, 1), 'MB')

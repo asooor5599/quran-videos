@@ -30,9 +30,11 @@ jobs:
       - name: Thumbnail
         env:
           COVER: ${{ inputs.cover }}
+          SPEC: ${{ inputs.spec }}
         run: |
-          mkdir -p out
+          mkdir -p out; ln -sfn ../fonts out/fonts
           python3 .github/scripts/quran_cover.py "$COVER" "$PWD/out/cover.png" && ffmpeg -nostdin -loglevel error -y -i out/cover.png -q:v 2 out/cover.jpg || echo "cover failed"
+          rm -rf out/fonts out/cover_bg.jpg* out/cover.html
       - name: Render and upload
         env:
           SPEC: ${{ inputs.spec }}

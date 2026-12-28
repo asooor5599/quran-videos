@@ -31,6 +31,7 @@ S = int(spec['surah'])
 A0, A1 = int(spec['from']), int(spec.get('to') or spec['from'])
 TARGET, MAXDUR = float(spec.get('target', 20)), float(spec.get('maxDur', 58))
 LEAD, TAIL, XF = 0.0, 0.55, 0.45  # XF = crossfade back into the first frame (loop)
+BIG = spec.get('style') == 'big'  # نص أكبر وصورة أفتح (تجربة نصف الشورتس)
 HOOK_AR, HOOK_EN = str(spec.get('hook') or ''), str(spec.get('hookEn') or '')
 
 
@@ -172,10 +173,30 @@ def logo_img(size, top, right):
         return ''
 
 
+# ---------------- 5) background video
+bg = os.path.join(work, 'bg.mp4')
+if LOCAL:
+    bg = os.path.join(HERE, 'test', 'bg.mp4')
+else:
+    get(spec['bgUrl'], bg)
+
+
+def center_luma():
+    try:
+        d = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', bg, '-an', '-t', '12', '-vf', 'fps=1,crop=iw*0.8:ih*0.4,scale=1:1:flags=area,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+        return max(d) / 255.0 if d else 0.5
+    except Exception:  # noqa: BLE001
+        return 0.5
+
+
+CENTER_LUMA = center_luma() if BIG else 0.5
+
 BASE_CSS = font_face() + """
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
 body{position:relative;font-family:Amiri,serif;color:#fff}
 .sh{text-shadow:0 3px 14px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.9)}
+"""
+HEAD_BIG = """.top{top:140px}.sura{font-size:64px}.ref{font-size:32px;margin-top:2px}.line{width:280px;margin-top:14px}.rec{font-size:40px}.recen{font-size:26px;opacity:.95}
 """
 header_html = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .top{position:absolute;top:150px;left:0;right:0;text-align:center}
@@ -185,13 +206,13 @@ header_html = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><sty
 .bot{position:absolute;bottom:250px;left:0;right:0;text-align:center}
 .rec{font-size:46px;color:#fff}
 .recen{font-family:Lora,serif;font-size:30px;color:#f3dca0;opacity:.9;margin-top:4px;letter-spacing:1px}
-</style></head><body>
+%s</style></head><body>
 <div class="top sh"><div class="sura">سورة %s</div><div class="ref">%s</div><div class="line"></div></div>
 <div class="bot sh"><div class="rec">بصوت الشيخ %s</div><div class="recen" dir="ltr">%s</div></div>
-%s%s</body></html>""" % (BASE_CSS, esc(spec['surahName']),
+%s%s</body></html>""" % (BASE_CSS, HEAD_BIG if BIG else '', esc(spec['surahName']),
                      ('الآية %d' % ayahs[0]['n']) if len(ayahs) == 1 else ('الآيات %d – %d' % (ayahs[0]['n'], ayahs[-1]['n'])),
                      esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(240, 96, 36),
-                     ('<div class="sh" style="position:absolute;top:392px;left:0;right:0;text-align:center;font-size:40px;color:#f3dca0">%s</div>' % esc(spec['note'])) if spec.get('note') else '')
+                     ('<div class="sh" style="position:absolute;top:%dpx;left:0;right:0;text-align:center;font-size:40px;color:#f3dca0">%s</div>' % (330 if BIG else 392, esc(spec['note']))) if spec.get('note') else '')
 
 ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .box{position:absolute;left:70px;right:70px;top:%dpx;height:%dpx;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
@@ -200,6 +221,13 @@ ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
 .en{font-family:Lora,serif;font-size:%dpx;line-height:1.45;color:#f6edd6;margin-top:34px;max-width:900px;font-style:italic}
 </style></head><body><div class="box sh" id="b"><div class="ar" id="ar">%s <span class="num">﴿%s﴾</span></div><div class="en" id="en" dir="ltr">%s</div></div>
 </body></html>"""
+
+
+if BIG:
+    ayah_tpl = ayah_tpl.replace('left:70px;right:70px', 'left:48px;right:48px').replace('line-height:1.95', 'line-height:1.72').replace(
+        'rgba(0,0,0,.75),0 3px 14px rgba(0,0,0,.85),0 1px 3px', 'rgba(0,0,0,.85),0 5px 22px rgba(0,0,0,.9),0 2px 5px').replace(
+        '.num{font-family:Amiri;color:#f3dca0}', '.num{font-family:Amiri;color:#ffd977;font-size:.62em;white-space:nowrap}').replace(
+        'color:#f6edd6;margin-top:34px;max-width:900px;font-style:italic', 'color:#fff;margin-top:26px;max-width:960px;font-weight:600;text-shadow:0 0 18px rgba(0,0,0,.8),0 3px 10px rgba(0,0,0,.95)')
 
 
 def ar_digits(n):
@@ -237,6 +265,11 @@ with sync_playwright() as p:
              'radial-gradient(ellipse 760px 620px at 540px 960px,rgba(0,0,0,.46),rgba(0,0,0,.26) 55%%,transparent 100%%),'
              'linear-gradient(180deg,rgba(0,0,0,.50),transparent 24%%,transparent 74%%,rgba(0,0,0,.52))}</style></head><body><div class="s"></div></body></html>') % BASE_CSS
     shot(shade, os.path.join(work, 'shade.png'))
+    if BIG:  # الظل خلف الآية بس، ودرجته على حسب سطوع الخلفية
+        k = round(0.34 + 0.26 * CENTER_LUMA, 3)
+        shot(('<!doctype html><html><head><style>%s.s{position:absolute;inset:0;background:'
+              'radial-gradient(ellipse 820px 640px at 540px 930px,rgba(0,0,0,%s),rgba(0,0,0,%s) 58%%,transparent 100%%),'
+              'linear-gradient(180deg,rgba(0,0,0,.42),transparent 22%%,transparent 78%%,rgba(0,0,0,.44))}</style></head><body><div class="s"></div></body></html>') % (BASE_CSS, k, round(k * .62, 3)), os.path.join(work, 'shade.png'))
     if HOOK_AR:
         shot(('<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s.h{position:absolute;top:418px;left:0;right:0;text-align:center}'
               '.p{display:inline-block;padding:10px 46px 14px;border-radius:60px;background:rgba(10,12,20,.55);border:2px solid rgba(243,220,160,.75)}'
@@ -246,7 +279,10 @@ with sync_playwright() as p:
         n = len(a['ar'])
         fs = 86 if n < 60 else 76 if n < 110 else 66 if n < 170 else 58 if n < 240 else 50 if n < 330 else 44
         fe = 38 if len(a['en']) < 160 else 34 if len(a['en']) < 260 else 30 if len(a['en']) < 380 else 26
-        html = ayah_tpl % (BASE_CSS, 560 if HOOK_AR else 520, 840 if HOOK_AR else 880, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
+        if BIG:
+            fs = 200 if n < 16 else 168 if n < 32 else 136 if n < 60 else 110 if n < 110 else 90 if n < 170 else 78 if n < 240 else 66 if n < 330 else 56
+            fe = 54 if len(a['en']) < 70 else 48 if len(a['en']) < 160 else 42 if len(a['en']) < 260 else 37 if len(a['en']) < 380 else 32
+        html = ayah_tpl % (BASE_CSS, 400 if BIG else 560 if HOOK_AR else 520, 1070 if BIG else 840 if HOOK_AR else 880, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
         hp = os.path.join(work, 'o.html')
         open(hp, 'w', encoding='utf-8').write(html)
         page.goto('file://' + hp)
@@ -254,22 +290,18 @@ with sync_playwright() as p:
         # shrink until the text block fits its box
         page.evaluate("""() => { const b = document.getElementById('b'), ar = document.getElementById('ar'), en = document.getElementById('en');
           let a = parseFloat(getComputedStyle(ar).fontSize), e = parseFloat(getComputedStyle(en).fontSize), i = 0;
-          while (b.scrollHeight > b.clientHeight + 2 && i++ < 40) { a *= 0.94; e *= 0.95; ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; } }""")
+          while ((b.scrollHeight > b.clientHeight + 2 || ar.scrollWidth > b.clientWidth + 2) && i++ < 40) { a *= 0.94; e *= 0.95; ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; } }""")
         page.wait_for_timeout(100)
         a['png'] = os.path.join(work, 'ay%d.png' % a['n'])
         page.screenshot(path=a['png'], omit_background=True)
     browser.close()
 
-# ---------------- 5) background video
-bg = os.path.join(work, 'bg.mp4')
-if LOCAL:
-    bg = os.path.join(HERE, 'test', 'bg.mp4')
-else:
-    get(spec['bgUrl'], bg)
 
 # ---------------- 6) compose: brighter picture, no black intro/outro, last frame flows back into the first one
 FPS30 = 30
 GRADE = 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,eq=saturation=1.05:brightness=0.0,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.16:t=fill,format=yuv420p'
+if BIG:
+    GRADE = GRADE.replace('eq=saturation=1.05:brightness=0.0,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.16:t=fill', 'eq=saturation=1.22:contrast=1.04:brightness=0.02')
 need = total + XF + 0.2
 bd = dur(bg)
 bgn = os.path.join(work, 'bgn.mp4')
@@ -346,7 +378,7 @@ run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error'] + inputs + ['-filter_comp
      '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', video])
 # cover: a frame where the first ayah is fully visible
 run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-ss', '%.2f' % min(total - 0.1, 1.0), '-i', video, '-frames:v', '1', '-q:v', '3', os.path.join(out, 'cover.jpg')])
-info = {'surah': S, 'from': ayahs[0]['n'], 'to': ayahs[-1]['n'], 'duration': round(total, 2), 'recitation': round(rec, 2),
+info = {'style': 'big' if BIG else 'normal', 'surah': S, 'from': ayahs[0]['n'], 'to': ayahs[-1]['n'], 'duration': round(total, 2), 'recitation': round(rec, 2),
         'ayahs': [{'n': a['n'], 'ar': a['ar'], 'en': a['en'], 'start': a['start'], 'end': a['end']} for a in ayahs]}
 json.dump(info, open(os.path.join(out, 'info.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('short ok: %d:%d-%d %.1fs %d bytes' % (S, info['from'], info['to'], total, os.path.getsize(video)))

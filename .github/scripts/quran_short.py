@@ -296,7 +296,7 @@ with sync_playwright() as p:
         if BIG:
             fs = 200 if n < 16 else 172 if n < 32 else 142 if n < 60 else 122 if n < 110 else 102 if n < 170 else 86 if n < 240 else 72 if n < 330 else 60
             fe = 54 if len(a['en']) < 70 else 48 if len(a['en']) < 160 else 42 if len(a['en']) < 260 else 37 if len(a['en']) < 380 else 32
-        html = ayah_tpl % (BASE_CSS, 400 if BIG else 560 if HOOK_AR else 520, 1070 if BIG else 840 if HOOK_AR else 880, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
+        html = ayah_tpl % (BASE_CSS, (446 if spec.get('note') else 400) if BIG else 560 if HOOK_AR else 520, (1024 if spec.get('note') else 1070) if BIG else 840 if HOOK_AR else 880, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
         hp = os.path.join(work, 'o.html')
         open(hp, 'w', encoding='utf-8').write(html)
         page.goto('file://' + hp)

@@ -158,14 +158,14 @@ AY = ('<div id="b" class="c %s" style="top:96px;bottom:70px;left:90px;right:90px
       '<div id="en" style="font-family:Lora,serif;font-weight:600;font-size:%dpx;line-height:1.36;color:#fff;margin-top:%dpx;max-width:1120px;text-shadow:0 0 14px rgba(0,0,0,.8),0 2px 8px rgba(0,0,0,.95);opacity:%s" dir="ltr">%s</div></div>')
 FIT = """() => { const b = document.getElementById('b'); if (!b) return; const ar = document.getElementById('ar'), en = document.getElementById('en');
   let a = parseFloat(getComputedStyle(ar).fontSize), e = parseFloat(getComputedStyle(en).fontSize), i = 0;
-  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; en.style.marginTop = Math.max(12, a * 0.3) + 'px'; } }"""
+  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; en.style.marginTop = Math.max(12, a * 0.4) + 'px'; } }"""
 for i, s in enumerate(segs):
     dark = s[0] >= DIM0 - 0.05
     n = len(s[4][0])
     fs = 116 if n < 32 else 98 if n < 70 else 82 if n < 120 else 72 if n < 180 else 62 if n < 270 else 53 if n < 400 else 45 if n < 650 else 34
     fe = 37 if len(s[4][1]) < 90 else 32 if len(s[4][1]) < 200 else 27 if len(s[4][1]) < 380 else 22 if len(s[4][1]) < 650 else 17
     num = ' <span style="font-family:Amiri;color:#ffd977;font-size:.66em;white-space:nowrap">﴿%s﴾</span>' % AR(s[3]) if s[3] else ''
-    H['ay%05d' % i] = AY % ('' if dark else 'sh', '.42' if dark else '1', fs, esc(s[4][0]), num, fe, max(14, int(fs * .3)), '.8' if dark else '1', esc(s[4][1]))
+    H['ay%05d' % i] = AY % ('' if dark else 'sh', '.42' if dark else '1', fs, esc(s[4][0]), num, fe, max(14, int(fs * .4)), '.8' if dark else '1', esc(s[4][1]))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:

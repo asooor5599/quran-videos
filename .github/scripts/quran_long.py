@@ -148,7 +148,7 @@ header = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 <div class="bot sh">بصوت الشيخ %s <span dir="ltr">%s</span></div>%s</body></html>""" % (CSS, esc(spec['surahName']), esc(spec['reciterAr']), esc(spec.get('reciterEn', '')), logo_img(104, 14, 24))
 intro = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.b{font-family:Quran,Amiri;font-size:98px;line-height:1.72;color:#fff;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}.e{font-family:Lora,serif;font-weight:600;font-size:32px;color:#fff;margin-top:28px;max-width:1120px;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}
+.b{font-family:Quran,Amiri;font-size:98px;line-height:1.72;color:#fff;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}.e{font-family:Lora,serif;font-weight:600;font-size:32px;color:#fff;margin-top:46px;max-width:1120px;text-shadow:0 0 22px rgba(0,0,0,.8),0 3px 14px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.95)}
 </style></head><body><div class="c sh"><div class="b">%s</div><div class="e" dir="ltr">%s</div></div></body></html>"""
 ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>%s
 .box{position:absolute;left:56px;right:56px;top:84px;bottom:62px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
@@ -157,7 +157,7 @@ ayah_tpl = """<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
 </style></head><body><div class="box sh" id="b"><div class="ar" id="ar">%s <span class="num">﴿%s﴾</span></div><div class="en" id="en" dir="ltr">%s</div></div></body></html>"""
 FIT = """() => { const b = document.getElementById('b'), ar = document.getElementById('ar'), en = document.getElementById('en');
   let a = parseFloat(getComputedStyle(ar).fontSize), e = parseFloat(getComputedStyle(en).fontSize), i = 0;
-  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; en.style.marginTop = Math.max(12, a * 0.3) + 'px'; } }"""
+  while (b.scrollHeight > b.clientHeight + 2 && i++ < 60) { a *= 0.94; e = Math.max(11, e * 0.95); ar.style.fontSize = a + 'px'; en.style.fontSize = e + 'px'; en.style.marginTop = Math.max(12, a * 0.4) + 'px'; } }"""
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
@@ -195,7 +195,7 @@ with sync_playwright() as p:
         fs = 116 if n < 32 else 98 if n < 70 else 82 if n < 120 else 72 if n < 180 else 62 if n < 270 else 53 if n < 400 else 45 if n < 650 else 34
         fe = 37 if len(en) < 90 else 32 if len(en) < 200 else 27 if len(en) < 380 else 22 if len(en) < 650 else 17
         pth = os.path.join(work, 'ay%d.png' % a)
-        shot(ayah_tpl % (CSS, fs, fe, max(14, int(fs * .3)), esc(ar), AR(a), esc(en)), pth, fit=True)
+        shot(ayah_tpl % (CSS, fs, fe, max(14, int(fs * .4)), esc(ar), AR(a), esc(en)), pth, fit=True)
         pngs[a] = pth
     br.close()
 log('overlays done')

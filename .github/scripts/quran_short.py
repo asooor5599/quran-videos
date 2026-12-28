@@ -13,6 +13,7 @@ spec: {
 env AIB_LOCAL_TEST=1 : use local files (test/ayah_SSSAAA.mp3, test/bg.mp4, test/text.json) instead of downloading.
 Outputs: short.mp4, cover.jpg, info.json
 """
+import math
 import json
 import os
 import subprocess
@@ -189,7 +190,20 @@ def center_luma():
         return 0.5
 
 
-CENTER_LUMA = center_luma() if BIG else 0.5
+def frame_luma():
+    try:
+        d = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', bg, '-an', '-t', '12', '-vf', 'fps=1,scale=1:1:flags=area,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+        return sum(d) / len(d) / 255.0 if d else 0.42
+    except Exception:  # noqa: BLE001
+        return 0.42
+
+
+# الخلفية الغامقة تتفتح على قد الحاجة، والفاتحة تبقى مثل ما هي (سماء الليل ما تنقلب نهار: الحد 1.55)
+GAMMA = 1.0
+if BIG:
+    _m = min(max(frame_luma(), 0.02), 0.95)
+    GAMMA = round(min(1.55, max(1.0, math.log(_m) / math.log(0.42))), 3)
+CENTER_LUMA = center_luma() ** (1 / GAMMA) if BIG else 0.5
 
 BASE_CSS = font_face() + """
 *{margin:0;padding:0;box-sizing:border-box}html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
@@ -280,7 +294,7 @@ with sync_playwright() as p:
         fs = 86 if n < 60 else 76 if n < 110 else 66 if n < 170 else 58 if n < 240 else 50 if n < 330 else 44
         fe = 38 if len(a['en']) < 160 else 34 if len(a['en']) < 260 else 30 if len(a['en']) < 380 else 26
         if BIG:
-            fs = 200 if n < 16 else 168 if n < 32 else 136 if n < 60 else 110 if n < 110 else 90 if n < 170 else 78 if n < 240 else 66 if n < 330 else 56
+            fs = 200 if n < 16 else 172 if n < 32 else 142 if n < 60 else 122 if n < 110 else 102 if n < 170 else 86 if n < 240 else 72 if n < 330 else 60
             fe = 54 if len(a['en']) < 70 else 48 if len(a['en']) < 160 else 42 if len(a['en']) < 260 else 37 if len(a['en']) < 380 else 32
         html = ayah_tpl % (BASE_CSS, 400 if BIG else 560 if HOOK_AR else 520, 1070 if BIG else 840 if HOOK_AR else 880, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
         hp = os.path.join(work, 'o.html')
@@ -301,7 +315,7 @@ with sync_playwright() as p:
 FPS30 = 30
 GRADE = 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,eq=saturation=1.05:brightness=0.0,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.16:t=fill,format=yuv420p'
 if BIG:
-    GRADE = GRADE.replace('eq=saturation=1.05:brightness=0.0,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.16:t=fill', 'eq=saturation=1.22:contrast=1.04:brightness=0.02')
+    GRADE = GRADE.replace('eq=saturation=1.05:brightness=0.0,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.16:t=fill', 'eq=saturation=%.2f:contrast=1.04:brightness=0.02:gamma=%.3f' % (1.22 + (GAMMA - 1) * 0.3, GAMMA))
 need = total + XF + 0.2
 bd = dur(bg)
 bgn = os.path.join(work, 'bgn.mp4')

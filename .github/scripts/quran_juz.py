@@ -7,6 +7,17 @@ env UPLOAD_URL (optional), AIB_LOCAL_TEST=1
 import base64, json, math, os, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+def mushaf(t):
+    """نص «تنزيل» يكتب التنوين المتتابع (إدغام/إخفاء) تنوين + ميم صغيرة، وخط Amiri Quran يرسم الميم حرفياً.
+    هنا نحوله لرمز التنوين المتتابع الصحيح، والإقلاب إلى حركة واحدة + ميم مثل المصحف. الرسم فقط، بدون تغيير أي حرف."""
+    import re
+    for a, b in (('\u064b\u06ed', '\u08f0'), ('\u064c\u06ed', '\u08f1'), ('\u064d\u06e2', '\u08f2')):
+        t = re.sub(a + '(\u0654?)', lambda m, b=b: m.group(1) + b, str(t))
+    for a, b in (('\u064b\u06e2', '\u064e\u06e2'), ('\u064c\u06e2', '\u064f\u06e2'), ('\u064d\u06ed', '\u0650\u06ed')):
+        t = t.replace(a, b)
+    return t
+
+
 spec = json.loads(sys.argv[1])
 out = os.path.abspath(sys.argv[2])
 work = os.path.join(out, 'work')
@@ -165,7 +176,7 @@ for i, s in enumerate(segs):
     fs = 116 if n < 32 else 98 if n < 70 else 82 if n < 120 else 72 if n < 180 else 62 if n < 270 else 53 if n < 400 else 45 if n < 650 else 34
     fe = 37 if len(s[4][1]) < 90 else 32 if len(s[4][1]) < 200 else 27 if len(s[4][1]) < 380 else 22 if len(s[4][1]) < 650 else 17
     num = ' <span style="font-family:Amiri;color:#ffd977;font-size:.66em;white-space:nowrap">﴿%s﴾</span>' % AR(s[3]) if s[3] else ''
-    H['ay%05d' % i] = AY % ('' if dark else 'sh', '.42' if dark else '1', fs, esc(s[4][0]), num, fe, max(14, int(fs * .4)), '.8' if dark else '1', esc(s[4][1]))
+    H['ay%05d' % i] = AY % ('' if dark else 'sh', '.42' if dark else '1', fs, esc(mushaf(s[4][0])), num, fe, max(14, int(fs * .4)), '.8' if dark else '1', esc(s[4][1]))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:

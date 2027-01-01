@@ -18,6 +18,17 @@ import sys
 import time
 import urllib.request
 
+def mushaf(t):
+    """نص «تنزيل» يكتب التنوين المتتابع (إدغام/إخفاء) تنوين + ميم صغيرة، وخط Amiri Quran يرسم الميم حرفياً.
+    هنا نحوله لرمز التنوين المتتابع الصحيح، والإقلاب إلى حركة واحدة + ميم مثل المصحف. الرسم فقط، بدون تغيير أي حرف."""
+    import re
+    for a, b in (('\u064b\u06ed', '\u08f0'), ('\u064c\u06ed', '\u08f1'), ('\u064d\u06e2', '\u08f2')):
+        t = re.sub(a + '(\u0654?)', lambda m, b=b: m.group(1) + b, str(t))
+    for a, b in (('\u064b\u06e2', '\u064e\u06e2'), ('\u064c\u06e2', '\u064f\u06e2'), ('\u064d\u06ed', '\u0650\u06ed')):
+        t = t.replace(a, b)
+    return t
+
+
 spec = json.loads(sys.argv[1])
 out = os.path.abspath(sys.argv[2])
 work = os.path.join(out, 'work')
@@ -195,7 +206,7 @@ with sync_playwright() as p:
         fs = 116 if n < 32 else 98 if n < 70 else 82 if n < 120 else 72 if n < 180 else 62 if n < 270 else 53 if n < 400 else 45 if n < 650 else 34
         fe = 37 if len(en) < 90 else 32 if len(en) < 200 else 27 if len(en) < 380 else 22 if len(en) < 650 else 17
         pth = os.path.join(work, 'ay%d.png' % a)
-        shot(ayah_tpl % (CSS, fs, fe, max(14, int(fs * .4)), esc(ar), AR(a), esc(en)), pth, fit=True)
+        shot(ayah_tpl % (CSS, fs, fe, max(14, int(fs * .4)), esc(mushaf(ar)), AR(a), esc(en)), pth, fit=True)
         pngs[a] = pth
     br.close()
 log('overlays done')

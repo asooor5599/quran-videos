@@ -20,6 +20,17 @@ import subprocess
 import sys
 import urllib.request
 
+def mushaf(t):
+    """نص «تنزيل» يكتب التنوين المتتابع (إدغام/إخفاء) تنوين + ميم صغيرة، وخط Amiri Quran يرسم الميم حرفياً.
+    هنا نحوله لرمز التنوين المتتابع الصحيح، والإقلاب إلى حركة واحدة + ميم مثل المصحف. الرسم فقط، بدون تغيير أي حرف."""
+    import re
+    for a, b in (('\u064b\u06ed', '\u08f0'), ('\u064c\u06ed', '\u08f1'), ('\u064d\u06e2', '\u08f2')):
+        t = re.sub(a + '(\u0654?)', lambda m, b=b: m.group(1) + b, str(t))
+    for a, b in (('\u064b\u06e2', '\u064e\u06e2'), ('\u064c\u06e2', '\u064f\u06e2'), ('\u064d\u06ed', '\u0650\u06ed')):
+        t = t.replace(a, b)
+    return t
+
+
 spec = json.loads(sys.argv[1])
 out = os.path.abspath(sys.argv[2])
 os.makedirs(out, exist_ok=True)
@@ -296,7 +307,7 @@ with sync_playwright() as p:
         if BIG:
             fs = 200 if n < 16 else 172 if n < 32 else 142 if n < 60 else 122 if n < 110 else 102 if n < 170 else 86 if n < 240 else 72 if n < 330 else 60
             fe = 54 if len(a['en']) < 70 else 48 if len(a['en']) < 160 else 42 if len(a['en']) < 260 else 37 if len(a['en']) < 380 else 32
-        html = ayah_tpl % (BASE_CSS, (446 if spec.get('note') else 400) if BIG else 560 if HOOK_AR else 520, (1024 if spec.get('note') else 1070) if BIG else 840 if HOOK_AR else 880, fs, fe, esc(a['ar']), ar_digits(a['n']), esc(a['en']))
+        html = ayah_tpl % (BASE_CSS, (446 if spec.get('note') else 400) if BIG else 560 if HOOK_AR else 520, (1024 if spec.get('note') else 1070) if BIG else 840 if HOOK_AR else 880, fs, fe, esc(mushaf(a['ar'])), ar_digits(a['n']), esc(a['en']))
         hp = os.path.join(work, 'o.html')
         open(hp, 'w', encoding='utf-8').write(html)
         page.goto('file://' + hp)

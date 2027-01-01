@@ -9,6 +9,17 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+def mushaf(t):
+    """نص «تنزيل» يكتب التنوين المتتابع (إدغام/إخفاء) تنوين + ميم صغيرة، وخط Amiri Quran يرسم الميم حرفياً.
+    هنا نحوله لرمز التنوين المتتابع الصحيح، والإقلاب إلى حركة واحدة + ميم مثل المصحف. الرسم فقط، بدون تغيير أي حرف."""
+    import re
+    for a, b in (('\u064b\u06ed', '\u08f0'), ('\u064c\u06ed', '\u08f1'), ('\u064d\u06e2', '\u08f2')):
+        t = re.sub(a + '(\u0654?)', lambda m, b=b: m.group(1) + b, str(t))
+    for a, b in (('\u064b\u06e2', '\u064e\u06e2'), ('\u064c\u06e2', '\u064f\u06e2'), ('\u064d\u06ed', '\u0650\u06ed')):
+        t = t.replace(a, b)
+    return t
+
+
 spec = json.loads(sys.argv[1])
 out = os.path.abspath(sys.argv[2])
 os.makedirs(out, exist_ok=True)
@@ -59,7 +70,7 @@ def html(card):
             '<div class="lbl">%s</div><div class="t%s" id="t" style="font-size:%dpx">%s</div>%s<div class="app">%s</div></div>'
             '<script>const t=document.getElementById("t");let s=parseFloat(getComputedStyle(t).fontSize);'
             'const box=document.querySelector(".c");while(s>20&&(t.scrollHeight>330||t.scrollWidth>840)){s-=1.5;t.style.fontSize=s+"px";}</script>'
-            '</body></html>') % (CSS, a, b, acc, PATTERN, orn, esc(card.get('label')), ' q' if q else '', (60 if len(card.get('text', '')) < 60 else 52 if len(card.get('text', '')) < 120 else 44), esc(card.get('text')),
+            '</body></html>') % (CSS, a, b, acc, PATTERN, orn, esc(card.get('label')), ' q' if q else '', (60 if len(card.get('text', '')) < 60 else 52 if len(card.get('text', '')) < 120 else 44), esc(mushaf(card.get('text') or '') if q else card.get('text')),
                                  ('<div class="ref">%s</div>' % esc(card['ref'])) if card.get('ref') else '', esc(spec.get('app', '')))
 
 
